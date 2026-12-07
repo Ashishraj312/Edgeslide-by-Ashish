@@ -1,0 +1,40 @@
+name: Build EdgeSlide for Windows
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish (self-contained single exe)
+        run: >
+          dotnet publish windows/EdgeSlide.csproj -c Release -r win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true -o out
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path out/EdgeSlide.exe -DestinationPath EdgeSlide-Windows.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EdgeSlide-Windows
+          path: EdgeSlide-Windows.zip
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: EdgeSlide-Windows.zip
